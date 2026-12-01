@@ -6,6 +6,7 @@ import { bring, through } from './refs';
 import { creases, markWorld } from './sheet';
 import { assignment, validate } from './validate';
 import { folded } from '$lib/models';
+import { placeAt } from './render';
 
 const run = (steps: (Op | Op[])[], paper = square(200, 'front')) =>
   compile({ slug: 't', name: 't', level: 1, minutes: 1, paper, steps } as ModelDef, { validate: true });
@@ -75,6 +76,33 @@ describe('turn over and rotate', () => {
 
 describe('compound folds (on the real models)', () => {
   const crane = folded('crane', true);
+  it('the squash motion is an exact rigid mechanism: creases stay attached and stay above the paper below', () => {
+    for (const st of [crane.steps[2], crane.steps[4]]) {
+      for (const t of [0.01, 0.1, 0.3, 0.5, 0.7, 0.9, 0.99]) {
+        const pos = new Map<string, number[]>();
+        for (const p of st.pieces) {
+          const M = placeAt(p, t);
+          for (const q of p.poly) {
+            const k = q.map((v) => Math.round(v * 1e4)).join(',');
+            const w = apply2(M, q);
+            const seen = pos.get(k);
+            if (seen) expect(Math.hypot(seen[0] - w[0], seen[1] - w[1], seen[2] - w[2])).toBeLessThan(1e-6);
+            else pos.set(k, w);
+            expect(w[2]).toBeGreaterThan(-1e-6); // nothing passes through the paper below
+          }
+        }
+      }
+      // and it lands exactly on the folded result
+      for (const p of st.pieces) {
+        const near1 = placeAt(p, 1 - 1e-7);
+        const q = centroid(p.poly);
+        const a = apply2(near1, q);
+        const b = apply2(p.end, q);
+        expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])).toBeLessThan(1e-3);
+      }
+    }
+  });
+
   it('squash folds make a square base: apex at the centre, all corners at the open end', () => {
     const s = crane.steps[4].after;
     const O = markWorld(s, 'O');

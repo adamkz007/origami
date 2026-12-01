@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { apply2, centroid, dist3, insideConvex, isFlat } from '$lib/paper/geom';
-import { fitStep, frameAt, placeAt, restFrame } from '$lib/paper/render';
+import { fitStep, frameAt, placeAt, restFrame, solvePaper } from '$lib/paper/render';
 import { folded, models } from './index';
 
 describe('catalogue', () => {
@@ -56,21 +56,29 @@ describe.each(models.map((m) => m.slug))('%s', (slug) => {
       }
   });
 
-  it('single-hinge folds stay in one piece mid-motion (before welding)', () => {
+  it('paper never splits mid-motion: exact for rigid folds, ≤2% flex where paper must bend', () => {
     for (const st of c.steps) {
-      const axes = new Set(st.pieces.flatMap((p) => p.path.map((e) => `${e.p.map((v) => v.toFixed(6))}|${e.d.map((v) => v.toFixed(6))}`)));
-      const simple = st.pieces.every((p) => p.path.length <= 1) && axes.size <= 1;
-      if (!simple) continue;
-      const pos = new Map<string, number[]>();
-      for (const p of st.pieces) {
-        const M = placeAt(p, 0.43);
-        for (const q of p.poly) {
-          const k = `${p.sheet}:${q.map((v) => Math.round(v * 1e4)).join(',')}`;
-          const w = apply2(M, q);
-          const seen = pos.get(k);
-          if (seen) expect(dist3(seen as never, w)).toBeLessThan(1e-6);
-          else pos.set(k, w);
-        }
+      const petal = /Petal fold/.test(st.text);
+      for (const t of [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95, 0.999]) {
+        const placed = st.pieces.map((p) => {
+          const M = placeAt(p, t);
+          return { pts: p.poly.map((q) => apply2(M, q)) };
+        });
+        const { gap, stretch } = solvePaper(st, placed);
+        // every non-petal motion keeps shared paper points together exactly
+        if (!petal) expect(gap, `${st.text} @${t}`).toBeLessThan(1e-6);
+        // after solving, each paper point has one position and edges barely flex
+        expect(stretch, `${st.text} @${t}`).toBeLessThan(0.02);
+        const seen = new Map<string, number[]>();
+        st.pieces.forEach((p, i) =>
+          p.poly.forEach((q, j) => {
+            const k = `${p.sheet}:${q.map((v) => Math.round(v * 1e4)).join(',')}`;
+            const w = placed[i].pts[j];
+            const prev = seen.get(k);
+            if (prev) expect(dist3(prev as never, w)).toBeLessThan(1e-9);
+            else seen.set(k, w);
+          })
+        );
       }
     }
   });

@@ -21,6 +21,7 @@ import {
   type Xf
 } from './geom';
 import type { Piece, StepPlan } from './model';
+import { squashXf } from './kinematics';
 import type { DiagramItem, View } from './sheet';
 
 /* ---------- timing inside one step (u ∈ [0,1]) ---------- */
@@ -42,6 +43,8 @@ export function placeAt(p: Piece, t: number): Xf {
     if (e.kind === 'rot') {
       const a = e.back ? e.angle * Math.sin(Math.PI * t) * 0.92 : e.angle * t;
       M = compose(rotation(e.p, e.d, a), M);
+    } else if (e.kind === 'squash') {
+      M = compose(squashXf(e, t), M);
     } else {
       const R = rotation(e.p, e.d, e.angle * t);
       const moved = compose(R, M);
@@ -111,30 +114,118 @@ function place(step: StepPlan, t: number): Placed[] {
       sheet: p.sheet
     };
   });
-  if (t > 0 && t < 1) weld(step, out);
+  if (t > 0 && t < 1) solvePaper(step, out);
   return out;
 }
 
-/** Average the positions of each paper point shared by several faces. */
-function weld(step: StepPlan, placed: Placed[]) {
-  const acc = new Map<string, { s: V3; n: number }>();
-  const key = (sheet: number, q: V2) => `${sheet}:${Math.round(q[0] * 1e4)},${Math.round(q[1] * 1e4)}`;
-  step.pieces.forEach((p, i) =>
-    p.poly.forEach((q, j) => {
-      const k = key(p.sheet, q);
-      const a = acc.get(k) ?? { s: [0, 0, 0] as V3, n: 0 };
-      const w = placed[i].pts[j];
-      a.s = [a.s[0] + w[0], a.s[1] + w[1], a.s[2] + w[2]];
-      a.n++;
-      acc.set(k, a);
+/* ---------- paper solver ---------- */
+
+interface Topology {
+  /** vertex index per piece corner */
+  idx: number[][];
+  count: number;
+  /** vertices that only belong to paper that is not moving this step */
+  pinned: boolean[];
+  /** [i, j, rest length, stiffness] */
+  links: [number, number, number, number][];
+}
+
+const topo = new WeakMap<StepPlan, Topology>();
+
+/** Shared paper points become one vertex; faces become edge + brace links. */
+function topologyOf(step: StepPlan): Topology {
+  let T = topo.get(step);
+  if (T) return T;
+  const ids = new Map<string, number>();
+  const moving: boolean[] = [];
+  const idx = step.pieces.map((p) =>
+    p.poly.map((q) => {
+      const k = `${p.sheet}:${Math.round(q[0] * 1e4)},${Math.round(q[1] * 1e4)}`;
+      let i = ids.get(k);
+      if (i === undefined) {
+        i = ids.size;
+        ids.set(k, i);
+        moving[i] = false;
+      }
+      if (p.path.length) moving[i] = true;
+      return i;
     })
   );
-  step.pieces.forEach((p, i) =>
-    p.poly.forEach((q, j) => {
-      const a = acc.get(key(p.sheet, q))!;
-      if (a.n > 1) placed[i].pts[j] = [a.s[0] / a.n, a.s[1] / a.n, a.s[2] / a.n];
+  const links: Topology['links'] = [];
+  const seen = new Set<string>();
+  step.pieces.forEach((p, pi) => {
+    const n = p.poly.length;
+    for (let a = 0; a < n; a++)
+      for (let b = a + 1; b < n; b++) {
+        const i = idx[pi][a];
+        const j = idx[pi][b];
+        const key = i < j ? `${i}-${j}` : `${j}-${i}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const edge = b === a + 1 || (a === 0 && b === n - 1);
+        const rest = Math.hypot(p.poly[a][0] - p.poly[b][0], p.poly[a][1] - p.poly[b][1]);
+        // edges never stretch; braces across a face let paper flex a little, as real paper does
+        links.push([i, j, rest, edge ? 1 : 0.35]);
+      }
+  });
+  T = { idx, count: ids.size, pinned: moving.map((m) => !m), links };
+  topo.set(step, T);
+  return T;
+}
+
+/**
+ * Keep the paper in one piece mid-motion. Each paper point gets a single
+ * position (starting from the average of where its faces put it), then edge
+ * lengths are restored and faces braced, with still paper pinned in place.
+ * Exact motions (single hinges, squash) already satisfy every link and pass
+ * through unchanged.
+ */
+export function solvePaper(step: StepPlan, placed: { pts: V3[] }[], iterations = 40): { gap: number; stretch: number } {
+  const T = topologyOf(step);
+  const sum: V3[] = Array.from({ length: T.count }, () => [0, 0, 0] as V3);
+  const cnt = new Array(T.count).fill(0);
+  let gap = 0;
+  const first: (V3 | null)[] = new Array(T.count).fill(null);
+  placed.forEach((pl, pi) =>
+    pl.pts.forEach((w, c) => {
+      const i = T.idx[pi][c];
+      const f = first[i];
+      if (f) gap = Math.max(gap, Math.hypot(f[0] - w[0], f[1] - w[1], f[2] - w[2]));
+      else first[i] = w;
+      sum[i] = [sum[i][0] + w[0], sum[i][1] + w[1], sum[i][2] + w[2]];
+      cnt[i]++;
     })
   );
+  if (gap < 1e-7) return { gap: 0, stretch: 0 }; // already exact
+  const X = sum.map((s, i) => [s[0] / cnt[i], s[1] / cnt[i], s[2] / cnt[i]] as V3);
+  for (let it = 0; it < iterations; it++) {
+    for (const [i, j, rest, k] of T.links) {
+      const pi = X[i];
+      const pj = X[j];
+      const dx = pj[0] - pi[0];
+      const dy = pj[1] - pi[1];
+      const dz = pj[2] - pi[2];
+      const L = Math.hypot(dx, dy, dz) || 1e-9;
+      const wi = T.pinned[i] ? 0 : 1;
+      const wj = T.pinned[j] ? 0 : 1;
+      if (wi + wj === 0) continue;
+      const c = (k * (L - rest)) / L / (wi + wj);
+      pi[0] += dx * c * wi;
+      pi[1] += dy * c * wi;
+      pi[2] += dz * c * wi;
+      pj[0] -= dx * c * wj;
+      pj[1] -= dy * c * wj;
+      pj[2] -= dz * c * wj;
+    }
+  }
+  let stretch = 0;
+  for (const [i, j, rest, k] of T.links) {
+    if (k < 1 || rest < 1e-6) continue;
+    const L = Math.hypot(X[j][0] - X[i][0], X[j][1] - X[i][1], X[j][2] - X[i][2]);
+    stretch = Math.max(stretch, Math.abs(L - rest) / rest);
+  }
+  placed.forEach((pl, pi) => pl.pts.forEach((_, c) => (pl.pts[c] = [...X[T.idx[pi][c]]] as V3)));
+  return { gap, stretch };
 }
 
 /** Painter's order: faces grouped by plane; groups far→near, layers inside a group. */

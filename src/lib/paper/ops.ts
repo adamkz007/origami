@@ -452,9 +452,10 @@ export function reverseFold(l: LineSpec, o: { flap: string; outside?: boolean })
       const back = moving.filter((f) => f.z < mid);
       const ext = creaseExtent(moving, L);
       const c0 = areaCentroid(moving);
-      // front half swings behind, back half swings forward (inside), or the reverse (outside)
-      rotateFaces(front, L, sign, o.outside ? 1 : -1);
-      rotateFaces(back, L, sign, o.outside ? -1 : 1);
+      // The flap swings over its crease as one rigid piece (every crease stays
+      // attached), then is pushed between the layers as it lands: the landed
+      // geometry is the same half-turn, only the layer order differs.
+      rotateFaces(moving, L, sign, 1);
       const zmax = Math.max(...s.faces.map((f) => f.z));
       const zmin = Math.min(...s.faces.map((f) => f.z));
       if (!o.outside) {
@@ -600,12 +601,27 @@ export function squash(o: { flap: string; hinge: LineSpec }): Op {
       // The flap stands up about the hinge, so its top layer (t) ends up facing
       // across the hinge and swings over; the lower layer (u) stays. Each
       // layer's spine-side half folds over along S so the spine meets the hinge.
-      void ub;
       const c0 = areaCentroid(ta);
+      const mark = new Map([...ta, ...tb, ...ua, ...ub].map((f) => [f, f.path.length]));
       rotateFaces(ta, S, spineSide, 1);
       rotateFaces(ua, S, spineSide, 1);
       rotateFaces(tb, H, sign, 1);
       rotateFaces(ta, H, sign, 1);
+      // The end placements above are exact; the motion between is the exact
+      // rigid squash (see kinematics.ts), so the flap stays in one piece.
+      const sq = {
+        apex: to3(apex),
+        h: to3(hingeDir),
+        s0: to3(spineDir),
+        sd: to3(S.d),
+        beta: Math.acos(Math.max(-1, Math.min(1, dot(S.d, hingeDir)))),
+        lift: 1
+      };
+      for (const [group, role] of [[ta, 'ta'], [tb, 'tb'], [ua, 'ua'], [ub, 'ub']] as const)
+        for (const f of group) {
+          f.path.length = mark.get(f)!;
+          f.path.push({ kind: 'squash', ...sq, role });
+        }
       const top = Math.max(...s.faces.map((f) => f.z));
       for (const f of tb) f.z = top + 1 + f.z / 1e6;
       for (const f of ta) f.z = top + 2 + f.z / 1e6;
