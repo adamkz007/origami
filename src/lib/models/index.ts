@@ -1,5 +1,11 @@
 import { compile, type Compiled, type ModelDef } from '$lib/paper/model';
+import { airplane } from './airplane';
 import { boat } from './boat';
+import { cup } from './cup';
+import { dog } from './dog';
+import { flappingbird } from './flappingbird';
+import { helmet } from './helmet';
+import { tulip } from './tulip';
 import { butterfly } from './butterfly';
 import { crane } from './crane';
 import { fish } from './fish';
@@ -8,7 +14,21 @@ import { penguin } from './penguin';
 import { sonobe } from './sonobe';
 
 /** Every model, simple → hard. */
-export const models: ModelDef[] = [fish, boat, penguin, butterfly, crane, lotus, sonobe].sort(
+export const models: ModelDef[] = [
+  fish,
+  cup,
+  dog,
+  airplane,
+  tulip,
+  boat,
+  helmet,
+  penguin,
+  butterfly,
+  crane,
+  flappingbird,
+  lotus,
+  sonobe
+].sort(
   (a, b) => a.level - b.level
 );
 

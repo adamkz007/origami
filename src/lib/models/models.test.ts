@@ -8,7 +8,10 @@ describe('catalogue', () => {
     const levels = models.map((m) => m.level);
     expect(levels).toEqual([...levels].sort((a, b) => a - b));
     expect(new Set(models.map((m) => m.slug)).size).toBe(models.length);
-    expect(models.map((m) => m.slug)).toEqual(['fish', 'boat', 'penguin', 'butterfly', 'crane', 'lotus', 'sonobe']);
+    expect(models.map((m) => m.slug)).toEqual([
+      'fish', 'cup', 'dog', 'airplane', 'tulip', 'boat', 'helmet',
+      'penguin', 'butterfly', 'crane', 'flappingbird', 'lotus', 'sonobe'
+    ]);
   });
 });
 

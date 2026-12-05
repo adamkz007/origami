@@ -45,6 +45,7 @@ import {
   cloneFace,
   facesAtWorld,
   markWorld,
+  refState,
   worldPoly2,
   type Face,
   type State
@@ -436,7 +437,7 @@ export function reverseFold(l: LineSpec, o: { flap: string; outside?: boolean })
     apply(s) {
       requireFlat(s.faces, name);
       const L = l.line(s);
-      const m = markWorld(s, o.flap);
+      const m = markWorld(refState(s), o.flap);
       const sg = side(L, [m[0], m[1]]);
       if (Math.abs(sg) < 1e-9) throw new FoldError(`${name}: flap point is on the line`);
       const sign: 1 | -1 = sg > 0 ? 1 : -1;
@@ -566,7 +567,7 @@ export function squash(o: { flap: string; hinge: LineSpec }): Op {
     apply(s) {
       requireFlat(s.faces, 'Squash');
       const H = o.hinge.line(s);
-      const m = markWorld(s, o.flap);
+      const m = markWorld(refState(s), o.flap);
       const sign: 1 | -1 = side(H, [m[0], m[1]]) > 0 ? 1 : -1;
       const sel = selectPieces(s, H, sign, { flap: o.flap }, null);
       let { moving } = splitSelected(s, sel, H);
@@ -683,7 +684,7 @@ export function petal(o: { flap: string; hinge: LineSpec; left: LineSpec; right:
       const H = o.hinge.line(s);
       const KL = o.left.line(s);
       const KR = o.right.line(s);
-      const m = markWorld(s, o.flap);
+      const m = markWorld(refState(s), o.flap);
       const m2: V2 = [m[0], m[1]];
       const sign: 1 | -1 = side(H, m2) > 0 ? 1 : -1;
       const { front: fp, second: sp } = twoLayers(s, H, sign, o.flap);

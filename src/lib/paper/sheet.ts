@@ -99,7 +99,16 @@ export interface State {
   text: string[];
   checks: Check[];
   nextId: number;
+  /**
+   * The paper as it was when the current step began. Every fold in a step is
+   * measured against it, so "fold both corners" aims both folds at the same
+   * paper even though the first one has already moved by the time the second runs.
+   */
+  ref?: State;
 }
+
+/** The state that references in the current step are measured against. */
+export const refState = (s: State): State => s.ref ?? s;
 
 export function newState(outline: V2[], backUp: boolean, marks: Record<string, V2>): State {
   const poly = ccw(outline);
@@ -145,6 +154,7 @@ export function cloneFace(f: Face): Face {
 /** Reset step-local bookkeeping at the start of a step. */
 export function beginStep(s: State): State {
   const n = cloneState(s);
+  n.ref = s;
   n.diagram = [];
   n.text = [];
   n.checks = [];

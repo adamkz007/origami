@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const MODELS = ['Fish', 'Boat', 'Penguin', 'Butterfly', 'Crane', 'Lotus', 'Sonobe cube'];
+const MODELS = ['Fish', 'Cup', 'Dog face', 'Paper airplane', 'Tulip', 'Boat', 'Samurai helmet', 'Penguin', 'Butterfly', 'Crane', 'Flapping bird', 'Lotus', 'Sonobe cube'];
 
 async function noErrors(page: Page) {
   const errors: string[] = [];
@@ -26,7 +26,7 @@ test.describe('gallery', () => {
 
   test('every guide page loads', async ({ page }) => {
     const errors = await noErrors(page);
-    for (const slug of ['fish', 'boat', 'penguin', 'butterfly', 'crane', 'lotus', 'sonobe']) {
+    for (const slug of ['fish', 'cup', 'dog', 'airplane', 'tulip', 'boat', 'helmet', 'penguin', 'butterfly', 'crane', 'flappingbird', 'lotus', 'sonobe']) {
       const res = await page.goto(`/m/${slug}`);
       expect(res?.status()).toBe(200);
       await expect(page.locator('.stage-box svg .paper polygon').first()).toBeVisible();
@@ -102,7 +102,7 @@ test.describe('guide', () => {
     expect(await page.evaluate(() => localStorage.getItem('origami.completed'))).toContain('penguin');
     await page.getByRole('link', { name: 'All models' }).click();
     await expect(page.locator('.card', { hasText: 'Penguin' }).locator('.done')).toBeVisible();
-    await expect(page.locator('.progress')).toContainText('1/7');
+    await expect(page.locator('.progress')).toContainText('1/13');
   });
 
   test('share copies the link, sound toggles and persists, symbol key opens', async ({ page, context }) => {
@@ -125,9 +125,9 @@ test.describe('guide', () => {
     await page.goto('/m/fish');
     await expect(page.locator('.hint')).toBeVisible({ timeout: 15_000 });
     await page.keyboard.press('End');
-    await page.getByRole('link', { name: 'Next model: Boat' }).click({ timeout: 15_000 });
-    await expect(page).toHaveURL(/\/m\/boat$/);
-    await expect(page.locator('h1')).toHaveText('Boat');
+    await page.getByRole('link', { name: 'Next model: Cup' }).click({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/m\/cup$/);
+    await expect(page.locator('h1')).toHaveText('Cup');
   });
 });
 

@@ -149,6 +149,7 @@ export function compile(def: ModelDef, opts: { validate?: boolean } = {}): Compi
     } catch (e) {
       throw new ModelError(def.slug, i, (e as Error).message);
     }
+    delete s.ref;
     normalize(s);
     if (opts.validate) {
       const problems = validate(s);

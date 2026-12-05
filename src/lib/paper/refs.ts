@@ -18,17 +18,19 @@ import {
   type Line,
   type V2
 } from './geom';
-import { markWorld, type State } from './sheet';
+import { markWorld, refState, type State } from './sheet';
 
 /** A point: landmark name, fixed world point, or computed. */
 export type PointRef = string | V2 | ((s: State) => V2);
 
 export function pt(s: State, r: PointRef): V2 {
+  // references are measured on the paper as it was when the step began
+  const base = refState(s);
   if (typeof r === 'string') {
-    const w = markWorld(s, r);
+    const w = markWorld(base, r);
     return [w[0], w[1]];
   }
-  if (typeof r === 'function') return r(s);
+  if (typeof r === 'function') return r(base);
   return r;
 }
 

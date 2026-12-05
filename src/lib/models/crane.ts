@@ -30,14 +30,9 @@ const kites = (b: ReturnType<typeof base>) => [
   say('Fold the lower edges of the top flap to the centre line, then unfold.')
 ];
 
-export const crane: ModelDef = {
-  slug: 'crane',
-  name: 'Crane',
-  level: 4,
-  minutes: 15,
-  paper,
-  names: { T: 'the top corner', B: 'the bottom corner', L: 'the left corner', R: 'the right corner', O: 'the centre' },
-  steps: [
+/** Square → bird base. Shared by the crane and the flapping bird. */
+export const birdPaper = paper;
+export const birdBase = [
     valley(bring('T').to('B')),
     valley(bring('L').to('R')),
     squash({ flap: 'L', hinge: through('O', 'B') }),
@@ -48,7 +43,18 @@ export const crane: ModelDef = {
     petal({ flap: 'R', hinge: front.top, left: front.kiteL, right: front.kiteR }),
     turnOver(),
     kites(back),
-    [petal({ flap: 'L', hinge: back.top, left: back.kiteL, right: back.kiteR }), say('Petal fold this side too. This is the bird base.')],
+    [petal({ flap: 'L', hinge: back.top, left: back.kiteL, right: back.kiteR }), say('Petal fold this side too. This is the bird base.')]
+];
+
+export const crane: ModelDef = {
+  slug: 'crane',
+  name: 'Crane',
+  level: 4,
+  minutes: 15,
+  paper,
+  names: { T: 'the top corner', B: 'the bottom corner', L: 'the left corner', R: 'the right corner', O: 'the centre' },
+  steps: [
+    ...birdBase,
     [
       narrow('k2', valley, 'top'),
       narrow('k3', valley, 'top'),
