@@ -140,3 +140,22 @@ test('reduced motion skips the intro and still folds on scroll', async ({ browse
   await expect.poll(() => page.locator('.step-no .n').innerText()).toBe('2');
   await ctx.close();
 });
+
+test('Folding Basics animates every fold type, labelled by name only', async ({ page }) => {
+  const errors = await noErrors(page);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Folding Basics' }).click();
+  await expect(page).toHaveURL(/\/basics$/);
+  await expect(page.locator('h1')).toHaveText('Folding Basics');
+  await expect(page.locator('.card h2')).toHaveText([
+    'Valley fold', 'Mountain fold', 'Crease', 'Pleat', 'Turn over', 'Rotate',
+    'Squash fold', 'Petal fold', 'Inside reverse fold', 'Outside reverse fold'
+  ]);
+  // the first demo draws its fold line first, then the paper folds: sample across the fold
+  const paper = () => page.locator('.card').first().locator('.paper svg .paper').innerHTML();
+  await page.waitForTimeout(1000);
+  const a = await paper();
+  await page.waitForTimeout(800);
+  expect(await paper()).not.toBe(a);
+  expect(errors).toEqual([]);
+});

@@ -28,6 +28,7 @@
     <h1>origa<span>.</span>mi</h1>
   </a>
   <div class="right">
+    <a href="/basics" class="basics" aria-label="Folding Basics"><span class="long">Folding </span>Basics</a>
     {#if prefs.loaded && doneCount > 0}
       <span class="progress" aria-label="{doneCount} of {cards.length} folded">
         <Stamp size={24} />{doneCount}/{cards.length}
@@ -117,6 +118,20 @@
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+  .basics {
+    font-family: var(--font-hand);
+    font-size: 24px;
+    padding: 2px 12px 4px;
+    border: 2px dashed var(--kraft);
+    border-radius: 999px;
+    transition: background 0.2s;
+  }
+  .basics {
+    white-space: nowrap;
+  }
+  .basics:hover {
+    background: var(--shadow);
   }
   .progress {
     display: inline-flex;
@@ -265,6 +280,13 @@
   @media (max-width: 560px) {
     h1 {
       font-size: 40px;
+    }
+    .basics .long {
+      display: none;
+    }
+    .basics {
+      font-size: 20px;
+      padding: 0 10px 2px;
     }
     .gallery {
       grid-template-columns: repeat(2, 1fr);
