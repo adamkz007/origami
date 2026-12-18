@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const MODELS = ['Fish', 'Cup', 'Dog face', 'Paper airplane', 'Tulip', 'Boat', 'Samurai helmet', 'Penguin', 'Butterfly', 'Crane', 'Flapping bird', 'Lotus', 'Sonobe cube'];
+const MODELS = ['Fish', 'Cup', 'Dog face', 'Paper airplane', 'Tulip', 'Paper hat', 'Cat face', 'Boat', 'Samurai helmet', 'Heart', 'Cicada', 'Whale', 'Penguin', 'Butterfly', 'Swan', 'Crane', 'Flapping bird', 'Lotus', 'Sonobe cube'];
 
 async function noErrors(page: Page) {
   const errors: string[] = [];
@@ -26,7 +26,7 @@ test.describe('gallery', () => {
 
   test('every guide page loads', async ({ page }) => {
     const errors = await noErrors(page);
-    for (const slug of ['fish', 'cup', 'dog', 'airplane', 'tulip', 'boat', 'helmet', 'penguin', 'butterfly', 'crane', 'flappingbird', 'lotus', 'sonobe']) {
+    for (const slug of ['fish', 'cup', 'dog', 'airplane', 'tulip', 'hat', 'cat', 'boat', 'helmet', 'heart', 'cicada', 'whale', 'penguin', 'butterfly', 'swan', 'crane', 'flappingbird', 'lotus', 'sonobe']) {
       const res = await page.goto(`/m/${slug}`);
       expect(res?.status()).toBe(200);
       await expect(page.locator('.stage-box svg .paper polygon').first()).toBeVisible();
@@ -102,7 +102,7 @@ test.describe('guide', () => {
     expect(await page.evaluate(() => localStorage.getItem('origami.completed'))).toContain('penguin');
     await page.getByRole('link', { name: 'All models' }).click();
     await expect(page.locator('.card', { hasText: 'Penguin' }).locator('.done')).toBeVisible();
-    await expect(page.locator('.progress')).toContainText('1/13');
+    await expect(page.locator('.progress')).toContainText('1/19');
   });
 
   test('share copies the link, sound toggles and persists, symbol key opens', async ({ page, context }) => {

@@ -9,8 +9,9 @@ describe('catalogue', () => {
     expect(levels).toEqual([...levels].sort((a, b) => a - b));
     expect(new Set(models.map((m) => m.slug)).size).toBe(models.length);
     expect(models.map((m) => m.slug)).toEqual([
-      'fish', 'cup', 'dog', 'airplane', 'tulip', 'boat', 'helmet',
-      'penguin', 'butterfly', 'crane', 'flappingbird', 'lotus', 'sonobe'
+      'fish', 'cup', 'dog', 'airplane', 'tulip', 'hat', 'cat',
+      'boat', 'helmet', 'heart', 'cicada', 'whale',
+      'penguin', 'butterfly', 'swan', 'crane', 'flappingbird', 'lotus', 'sonobe'
     ]);
   });
 });
