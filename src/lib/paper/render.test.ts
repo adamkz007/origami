@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { folded } from '$lib/models';
-import { camera, frameAt, motionT, restFrame, T_MOVE, T_SHOW } from './render';
+import { folded, getModel } from '$lib/models';
+import { compile } from './model';
+import { view, type Op } from './ops';
+import { camera, drawOrder, frameAt, motionT, restFrame, T_MOVE, T_SHOW } from './render';
 import { apply } from './geom';
 
 const fish = folded('fish', true);
@@ -43,5 +45,37 @@ describe('render', () => {
     const p = apply(camera({ tilt: 60, turn: 0 }), [0, -10, 0]);
     expect(p[1]).toBeCloseTo(-5, 9);
     expect(p[2]).toBeLessThan(0);
+  });
+});
+
+describe('layers on lifted faces', () => {
+  // The airplane's nose flaps lie on the underside of its wings. One wing was
+  // lifted toward the viewer and the other away, so "up the stack" points
+  // opposite ways on the two: seen from either side, both flaps must be painted
+  // on the same side of their wings.
+  const plane = (tilt: number, turn: number) => {
+    const def = getModel('airplane')!;
+    const last = (def.steps.at(-1) as Op[]).filter((o) => o.describe !== '').concat([view({ tilt, turn })]);
+    return compile({ ...def, steps: [...def.steps.slice(0, -1), last] }).steps.at(-1)!;
+  };
+  const flapOverWing = (st: ReturnType<typeof plane>) => {
+    const order = drawOrder(st, 1);
+    const lifted = st.pieces.map((p, i) => ({ p, i })).filter(({ p }) => Math.abs(p.end.R[8]) < 0.9);
+    const area = (p: (typeof lifted)[number]['p']) => Math.abs(p.poly.reduce((s, q, k) => s + q[0] * p.poly[(k + 1) % p.poly.length][1] - p.poly[(k + 1) % p.poly.length][0] * q[1], 0));
+    const out: boolean[] = [];
+    for (const side of [1, -1]) {
+      const mine = lifted.filter(({ p }) => Math.sign(p.poly.reduce((s, q) => s + q[0], 0)) === side).sort((a, b) => area(b.p) - area(a.p));
+      expect(mine.length).toBe(2); // wing + its flap
+      out.push(order.indexOf(mine[1].i) > order.indexOf(mine[0].i));
+    }
+    return out;
+  };
+
+  it('seen from below, both flaps are painted over their wings', () => {
+    expect(flapOverWing(plane(-50, 60))).toEqual([true, true]);
+  });
+
+  it('seen from above, both flaps are hidden under their wings', () => {
+    expect(flapOverWing(plane(-40, -50))).toEqual([false, false]);
   });
 });

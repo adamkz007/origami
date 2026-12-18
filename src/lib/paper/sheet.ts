@@ -54,10 +54,18 @@ export interface Face {
   M: Xf;
   /** stacking order in flat states */
   z: number;
+  /**
+   * Which way the layer stack runs through this face: +1 when higher `z` lies
+   * on the side its paper normal points to, −1 when on the other side. Set
+   * whenever the face lies flat and carried along when it is lifted into 3D,
+   * so layers resting on a tilted face keep their order from any viewpoint.
+   */
+  flip?: 1 | -1;
   tags: string[];
   /* step-local motion bookkeeping */
   start: Xf;
   zStart: number;
+  flipStart?: 1 | -1;
   path: PathEl[];
 }
 

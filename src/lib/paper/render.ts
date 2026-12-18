@@ -112,6 +112,8 @@ interface Placed {
   pts: V3[];
   M: Xf;
   layer: number;
+  /** ±1: the side of the face (along its paper normal) that higher layers lie on */
+  up: number;
   sheet: number;
 }
 
@@ -122,6 +124,8 @@ function place(step: StepPlan, t: number): Placed[] {
       pts: p.poly.map((q) => apply2(M, q)),
       M,
       layer: p.zStart + (p.zEnd - p.zStart) * t,
+      // a face that turns over is edge-on half-way: switch conventions there
+      up: t < 0.5 ? p.upStart : p.upEnd,
       sheet: p.sheet
     };
   });
@@ -260,9 +264,17 @@ function order(placed: Placed[], C: Xf, eps: number): number[] {
     }
     g.depth = s / g.idx.length;
   }
+  // Inside one plane, faces are drawn bottom layer first. On a face lifted out
+  // of the flat (a wing, a petal), "up the stack" is a direction in space that
+  // may point away from the camera, and then the order runs the other way.
+  const stackKey = (i: number) => {
+    const p = placed[i];
+    const towards = applyDir(C, applyDir(p.M, [0, 0, 1]))[2] * p.up;
+    return towards >= -1e-9 ? p.layer : -p.layer;
+  };
   const base = [...groups.values()]
     .sort((a, b) => a.depth - b.depth)
-    .flatMap((g) => g.idx.sort((a, b) => placed[a].layer - placed[b].layer));
+    .flatMap((g) => g.idx.sort((a, b) => stackKey(a) - stackKey(b)));
   if (groups.size < 2) return base;
   return refineOrder(placed, C, base, groupOf(groups, placed.length), eps);
 }
@@ -354,6 +366,11 @@ function refineOrder(placed: Placed[], C: Xf, base: number[], group: number[], e
     for (const g of after[f]) if (--indeg[g] === 0 && !done[g]) ready.push(g);
   }
   return out;
+}
+
+/** The order pieces are painted in (far → near) at motion time t, for tests. */
+export function drawOrder(step: StepPlan, t: number): number[] {
+  return order(place(step, t), camera(lerpView(step.viewFrom, step.viewTo, t)), stepSize(step) * 0.002);
 }
 
 export function frameAt(step: StepPlan, u: number, opts: { overlay?: boolean; t?: number } = {}): Frame {

@@ -39,6 +39,9 @@ export interface Piece {
   path: PathEl[];
   zStart: number;
   zEnd: number;
+  /** side of the face its layer stack rises toward (±1 along its paper normal), at the step's ends */
+  upStart: 1 | -1;
+  upEnd: 1 | -1;
 }
 
 export interface StepPlan {
@@ -134,6 +137,10 @@ export const square = (size = 200, up: 'front' | 'back' = 'back') => rect(size, 
 
 /* ---------- compile ---------- */
 
+/** A flat face's stack rises toward the viewer; a lifted face keeps the side it had when last flat. */
+const stackSide = (f: { M: Xf; flip?: 1 | -1 }): 1 | -1 =>
+  Math.abs(Math.abs(f.M.R[8]) - 1) < 1e-9 || f.flip === undefined ? (f.M.R[8] >= 0 ? 1 : -1) : f.flip;
+
 /** how much of one fold's time the next fold shares with it */
 const OVERLAP = 0.45;
 
@@ -171,6 +178,7 @@ export function compile(def: ModelDef, opts: { validate?: boolean } = {}): Compi
     const ops = Array.isArray(step) ? step : [step];
     const before = state;
     const s = beginStep(before);
+    for (const f of s.faces) f.flipStart = f.flip = stackSide(f);
     const viewFrom = { ...before.view };
     try {
       ops.forEach((op, k) => {
@@ -180,6 +188,7 @@ export function compile(def: ModelDef, opts: { validate?: boolean } = {}): Compi
     } catch (e) {
       throw new ModelError(def.slug, i, (e as Error).message);
     }
+    for (const f of s.faces) f.flip = stackSide(f);
     delete s.ref;
     delete s.seq;
     const folds = cascade(s.faces.map((f) => f.path));
@@ -196,7 +205,9 @@ export function compile(def: ModelDef, opts: { validate?: boolean } = {}): Compi
       end: f.M,
       path: f.path,
       zStart: f.zStart,
-      zEnd: f.z
+      zEnd: f.z,
+      upStart: f.flipStart ?? f.flip ?? 1,
+      upEnd: f.flip ?? 1
     }));
     // z ranks at the start of the step, re-ranked over these pieces
     const startOrder = [...pieces].sort((a, b) => a.zStart - b.zStart || a.id - b.id);
