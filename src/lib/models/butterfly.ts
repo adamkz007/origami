@@ -18,9 +18,9 @@ export const butterfly: ModelDef = {
   paper: square(200, 'back'),
   names: { O: 'the top point', mB: 'the middle of the bottom edge', mT: 'the middle of the top edge', mL: 'the middle of the left edge', mR: 'the middle of the right edge', BL: 'the corner', BR: 'the corner', TR: 'the corner' },
   steps: [
-    valley(bring('mT').to('mB')),
-    valley(bring('mL').to('mR')),
-    squash({ flap: 'BL', hinge: through('O', 'mB') }),
+    [valley(bring('mT').to('mB')), say('Fold the paper in half, top edge down to the bottom edge.')],
+    [valley(bring('mL').to('mR')), say('Fold in half again, left edge over to the right edge.')],
+    [squash({ flap: 'BL', hinge: through('O', 'mB') }), say('Squash fold: lift the top flap, open it and press it flat into a triangle.')],
     turnOver(),
     [squash({ flap: 'BR', hinge: through('O', 'mB') }), say('Squash the other side too. This is the waterbomb base.')],
     [rotate(180), say('Turn it around so the point is at the bottom.')],

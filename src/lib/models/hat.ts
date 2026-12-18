@@ -17,7 +17,7 @@ export const hat: ModelDef = {
   names: { mT: 'the top edge', mB: 'the bottom edge', mL: 'the left corner', mR: 'the right corner', BL: 'the bottom-left corner', BR: 'the bottom-right corner', tip: 'the centre line' },
   steps: [
     [valley(bring('mT').to('mB')), say('Fold the paper in half, top edge down to the bottom.')],
-    foldUnfold(bring('BL').to('BR')),
+    [foldUnfold(bring('BL').to('BR')), say('Fold in half side to side, then unfold: the centre line.')],
     [
       valley(bring('mL').to([0, 100])),
       valley(bring('mR').to([0, 100])),

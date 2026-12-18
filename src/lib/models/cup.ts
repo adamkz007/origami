@@ -17,7 +17,7 @@ export const cup: ModelDef = {
   paper,
   names: { T: 'the top corner', B: 'the bottom corner', L: 'the left corner', R: 'the right corner', pL: 'the left edge', pR: 'the right edge' },
   steps: [
-    valley(bring('B').to('T')),
+    [valley(bring('B').to('T')), say('Fold the bottom corner up to the top corner.')],
     [valley(bring('L').to('pR')), say('Fold the left corner across so it just touches the right edge.')],
     [valley(bring('R').to('pL')), say('Fold the right corner across the same way.')],
     [valley(through('pL', 'pR'), { side: 'B', layers: { flap: 'B' } }), say('Fold the front top flap down over the corners.')],

@@ -17,14 +17,15 @@ export const flappingbird: ModelDef = {
   steps: [
     ...birdBase,
     [
-      // a leg hanging straight down, reflected over a line at 175°, stands up at 80°
-      reverseFold(atAngle(along('O', 'B', 0.5), 5), { flap: 'T' }),
-      reverseFold(atAngle(along('O', 'B', 0.5), 175), { flap: 'B' }),
+      // a leg hanging straight down, reflected over a line at 152.5°, points out at
+      // 35° above the horizontal; folding right where the legs divide keeps it long and clear of the wings
+      reverseFold(atAngle(along('O', 'B', 0.33), 27.5), { flap: 'T' }),
+      reverseFold(atAngle(along('O', 'B', 0.33), 152.5), { flap: 'B' }),
       say('Inside-reverse fold both bottom points up between the layers: the neck and the tail.')
     ],
     [
-      // 12 units down the neck from its tip, a line at 207° turns the tip into a head
-      reverseFold(atAngle(pointOn(atAngle('B', 80), 12), 207), { flap: 'B' }),
+      // 20 units down the neck from its tip, a line at 190° turns the tip into a head
+      reverseFold(atAngle(pointOn(atAngle('B', 35), 20), 190), { flap: 'B' }),
       say('Inside-reverse fold the tip of the neck to make the head.')
     ],
     [

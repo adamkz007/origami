@@ -16,6 +16,44 @@ describe('catalogue', () => {
   });
 });
 
+describe('folding dynamics', () => {
+  const rots = (slug: string, step: number) =>
+    folded(slug).steps[step].pieces.flatMap((p) => p.path).filter((e) => e.kind === 'rot');
+
+  it('several folds in one step are made one after another, overlapping a little', () => {
+    // lotus step 1: four corners to the centre
+    const wins = [...new Set(rots('lotus', 0).map((e) => JSON.stringify(e.win)))].map((w) => JSON.parse(w) as [number, number]);
+    expect(wins.length).toBe(4);
+    wins.sort((a, b) => a[0] - b[0]);
+    expect(wins[0][0]).toBe(0);
+    expect(wins[3][1]).toBeCloseTo(1, 9);
+    for (let i = 1; i < 4; i++) {
+      expect(wins[i][0]).toBeGreaterThan(wins[i - 1][0]); // starts later…
+      expect(wins[i][0]).toBeLessThan(wins[i - 1][1]); // …but before the previous one lands
+    }
+    expect(folded('lotus').steps[0].beats).toBeGreaterThan(1);
+  });
+
+  it('a single fold, a solved mechanism or a 3D shaping step keeps one motion', () => {
+    expect(rots('fish', 0).every((e) => !e.win)).toBe(true);
+    expect(folded('fish').steps[0].beats).toBe(1);
+    for (const [slug, step] of [['crane', 2], ['crane', 7], ['butterfly', 7], ['airplane', 3]] as const)
+      expect(rots(slug, step).every((e) => !e.win), `${slug} ${step}`).toBe(true);
+  });
+
+  it('the camera looks into a free reverse fold and is back by the end', () => {
+    const st = folded('swan').steps[5];
+    expect(st.peek).toBeDefined();
+    const flat = frameAt(st, 1, { t: 1, overlay: false });
+    const again = restFrame(st);
+    expect(flat.polys[0].pts).toEqual(again.polys[0].pts);
+    // mid-fold the view is tilted: the fold line no longer projects as it does head-on
+    const mid = frameAt(st, 0.5, { t: 0.5, overlay: false });
+    const ys = mid.polys.flatMap((p) => p.pts.map((q) => q[1]));
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(20);
+  });
+});
+
 describe.each(models.map((m) => m.slug))('%s', (slug) => {
   const c = folded(slug, true); // throws on any physical problem in any step
 
@@ -24,6 +62,9 @@ describe.each(models.map((m) => m.slug))('%s', (slug) => {
     for (const st of c.steps) {
       expect(st.text.length).toBeGreaterThan(8);
       expect(st.text).not.toMatch(/«|»|undefined|NaN/);
+      // written for people: no generated geometry-speak
+      expect(st.text).not.toMatch(/fold: (bring|through)|of the way|point \d/i);
+      expect(st.text).not.toMatch(/(Draw an eye\.) \1/);
     }
   });
 

@@ -11,7 +11,7 @@ export const cicada: ModelDef = {
   paper: diamond(200, 'back'),
   names: { T: 'the top point', B: 'the bottom corner', L: 'the left corner', R: 'the right corner', O: 'the bottom point' },
   steps: [
-    valley(bring('B').to('T')),
+    [valley(bring('B').to('T')), say('Fold the bottom corner up to the top corner.')],
     [valley(bring('L').to('T')), valley(bring('R').to('T')), say('Fold both bottom corners up to the top point.')],
     [
       // each flap's tip swings down past the bottom point and out: a wing

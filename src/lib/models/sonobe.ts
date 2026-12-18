@@ -32,7 +32,7 @@ export const sonobe: ModelDef = {
   paper,
   names: { mT: 'the top edge', mB: 'the bottom edge', O: 'the centre crease' },
   steps: [
-    foldUnfold(bring('mT').to('mB')),
+    [foldUnfold(bring('mT').to('mB')), say('Fold in half, top edge to bottom edge, then unfold: the centre crease.')],
     [valley(bring('mT').to('O')), valley(bring('mB').to('O')), say('Fold the top and bottom edges to the centre crease.')],
     [
       foldUnfold(bring('p1').to('q1')),

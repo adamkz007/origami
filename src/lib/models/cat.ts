@@ -21,7 +21,7 @@ export const cat: ModelDef = {
   paper,
   names: { T: 'the top corner', B: 'the bottom corner', L: 'the left corner', R: 'the right corner', O: 'the middle of the top edge' },
   steps: [
-    valley(bring('T').to('B')),
+    [valley(bring('T').to('B')), say('Fold the top corner down to the bottom corner.')],
     [valley(bring('L').to('B')), valley(bring('R').to('B')), say('Fold both side corners down to the bottom point.')],
     [
       // each corner swings back up and out, past the top point: an ear

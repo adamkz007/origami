@@ -29,7 +29,17 @@ import type { PetalEl, ReverseEl, SquashEl } from './kinematics';
 
 /** One rotation (or rigid move) in a step's motion, about a world axis. */
 export type PathEl =
-  | { kind: 'rot'; p: V3; d: V3; angle: number; back?: boolean }
+  | {
+      kind: 'rot';
+      p: V3;
+      d: V3;
+      angle: number;
+      back?: boolean;
+      /** which fold of the step made this move (folds in one step run one after another) */
+      seq?: number;
+      /** the part of the step's motion in which this move happens */
+      win?: [number, number];
+    }
   | { kind: 'rigid'; p: V3; d: V3; angle: number; shift: V3 }
   | SquashEl
   | PetalEl
@@ -101,6 +111,10 @@ export interface State {
   text: string[];
   checks: Check[];
   nextId: number;
+  /** index of the fold being applied within the current step */
+  seq?: number;
+  /** camera offset reached mid-step, to look into a fold that opens the paper */
+  peek?: View;
   /**
    * The paper as it was when the current step began. Every fold in a step is
    * measured against it, so "fold both corners" aims both folds at the same
@@ -160,6 +174,8 @@ export function beginStep(s: State): State {
   n.diagram = [];
   n.text = [];
   n.checks = [];
+  delete n.seq;
+  delete n.peek;
   for (const f of n.faces) {
     f.start = f.M;
     f.zStart = f.z;

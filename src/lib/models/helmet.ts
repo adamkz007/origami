@@ -13,7 +13,7 @@ export const helmet: ModelDef = {
   paper: diamond(200, 'front'),
   names: { T: 'the top corner', B: 'the bottom corner', L: 'the left corner', R: 'the right corner', O: 'the top point' },
   steps: [
-    valley(bring('T').to('B')),
+    [valley(bring('T').to('B')), say('Fold the top corner down to the bottom corner.')],
     [valley(bring('L').to('B')), valley(bring('R').to('B')), say('Fold both side corners down to the bottom point.')],
     [
       valley(bring('L').to('O'), { layers: { flap: 'L' } }),

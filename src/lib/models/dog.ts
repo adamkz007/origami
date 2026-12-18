@@ -14,7 +14,7 @@ export const dog: ModelDef = {
   paper,
   names: { T: 'the top corner', B: 'the bottom corner', L: 'the left corner', R: 'the right corner', O: 'the middle of the top edge' },
   steps: [
-    valley(bring('T').to('B')),
+    [valley(bring('T').to('B')), say('Fold the top corner down to the bottom corner.')],
     [
       // each ear hinges from 45% along the top edge to a quarter of the way down the side,
       // so the corner drops to hang beside the face

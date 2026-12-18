@@ -47,6 +47,10 @@ export interface StepPlan {
   diagram: DiagramItem[];
   viewFrom: View;
   viewTo: View;
+  /** camera offset reached mid-motion and gone again by the end */
+  peek?: View;
+  /** how long the step takes, in ordinary steps (more when it holds several folds) */
+  beats: number;
   /** eyes etc.: paper points on a given sheet */
   decorations: { sheet: number; p: V2; piece: number }[];
   /** the folded paper after this step (for tests and the gallery) */
@@ -130,6 +134,30 @@ export const square = (size = 200, up: 'front' | 'back' = 'back') => rect(size, 
 
 /* ---------- compile ---------- */
 
+/** how much of one fold's time the next fold shares with it */
+const OVERLAP = 0.45;
+
+/**
+ * Several flat folds in one step ("fold both corners") are made one after the
+ * other, as hands do: each gets its own window of the step's motion, overlapping
+ * the next a little. Steps with a solved mechanism (squash, petal, reverse)
+ * keep a single motion.
+ */
+function cascade(paths: PathEl[][]): number {
+  const els = paths.flat();
+  if (els.some((e) => e.kind !== 'rot')) return 1;
+  const rots = els.filter((e) => e.kind === 'rot');
+  const seqs = [...new Set(rots.map((e) => e.seq).filter((q) => q !== undefined))].sort((a, b) => a - b);
+  if (seqs.length < 2 || rots.some((e) => e.seq === undefined)) return 1;
+  const w = 1 / (1 + (seqs.length - 1) * (1 - OVERLAP));
+  for (const e of rots) {
+    const k = seqs.indexOf(e.seq!);
+    const t0 = k * w * (1 - OVERLAP);
+    e.win = [t0, Math.min(1, t0 + w)];
+  }
+  return seqs.length;
+}
+
 function friendly(text: string, names: Record<string, string> = {}) {
   return text.replace(/«([^»]+)»/g, (_, n: string) => names[n] ?? `point ${n}`);
 }
@@ -145,11 +173,16 @@ export function compile(def: ModelDef, opts: { validate?: boolean } = {}): Compi
     const s = beginStep(before);
     const viewFrom = { ...before.view };
     try {
-      for (const op of ops) op.apply(s);
+      ops.forEach((op, k) => {
+        s.seq = k;
+        op.apply(s);
+      });
     } catch (e) {
       throw new ModelError(def.slug, i, (e as Error).message);
     }
     delete s.ref;
+    delete s.seq;
+    const folds = cascade(s.faces.map((f) => f.path));
     normalize(s);
     if (opts.validate) {
       const problems = validate(s);
@@ -184,6 +217,8 @@ export function compile(def: ModelDef, opts: { validate?: boolean } = {}): Compi
       diagram: s.diagram,
       viewFrom,
       viewTo: { ...s.view },
+      peek: s.peek,
+      beats: 1 + 0.3 * (folds - 1),
       decorations,
       after: s,
       before

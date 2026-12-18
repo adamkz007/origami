@@ -348,6 +348,12 @@ function foldOp(kind: 'valley' | 'mountain', l: LineSpec, o: FoldOpts = {}, unfo
       const from = l.bring ? sidePt : areaCentroid(moving);
       const ext = creaseExtent(moving, L);
       rotateFaces(moving, L, sign, lift, partial ? ((o.angle as number) * PI) / 180 : PI, unfold);
+      // flat folds in one step happen one after another (see compile)
+      if (!partial && s.seq !== undefined)
+        for (const f of moving) {
+          const el = f.path[f.path.length - 1];
+          if (el.kind === 'rot') el.seq = s.seq;
+        }
       if (o.tag && !unfold) for (const f of moving) f.tags.push(o.tag);
       if (partial) {
         const c3 = moving.length ? to3(areaCentroid(moving)) : to3(from);
@@ -468,11 +474,15 @@ export function reverseFold(l: LineSpec, o: { flap: string; outside?: boolean })
       // (kinematics.ts): the halves open about the spine, the tip's spine sweeps
       // through, the halves close. A flap fused into a larger model cannot open
       // rigidly, so it swings over its crease as one attached piece instead.
-      if (exact)
+      if (exact) {
         for (const [f, el] of exact) {
           f.path.length = mark.get(f)!;
           f.path.push(el);
         }
+        // the paper opens toward the viewer: look in from above while it does
+        // (unless the view is already angled)
+        if (s.view.tilt === 0 && s.view.turn === 0) s.peek = { tilt: -34, turn: 22 };
+      }
       const zmax = Math.max(...s.faces.map((f) => f.z));
       const zmin = Math.min(...s.faces.map((f) => f.z));
       if (!o.outside) {

@@ -14,7 +14,7 @@ export const airplane: ModelDef = {
   paper,
   names: { mT: 'the top edge', mB: 'the bottom edge', mL: 'the left edge', mR: 'the right edge', TL: 'the top-left corner', TR: 'the top-right corner' },
   steps: [
-    foldUnfold(through('mT', 'mB'), { side: 'mL' }),
+    [foldUnfold(through('mT', 'mB'), { side: 'mL' }), say('Fold the paper in half the long way, then unfold: the centre crease.')],
     [
       valley(bisect(through('TL', 'TR'), centre, 'mL'), { side: 'TL' }),
       valley(bisect(through('TL', 'TR'), centre, 'mR'), { side: 'TR' }),
@@ -25,7 +25,7 @@ export const airplane: ModelDef = {
       valley(wing, { side: 'BR', angle: 90, layers: { top: 1, at: along('BR', 'mB', 0.4) } }),
       // after folding in half, corner BL sits directly behind BR
       mountain(wing, { side: 'BL', angle: 90, layers: { bottom: 1, at: along('BL', 'mB', 0.4) } }),
-      view({ tilt: -30, turn: 35 }),
+      view({ tilt: -50, turn: 60 }),
       say('Fold both wings down level with the bottom edge and open them out. Ready to fly!')
     ]
   ]

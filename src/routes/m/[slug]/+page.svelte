@@ -58,7 +58,9 @@
       const diff = target - pos;
       if (Math.abs(diff) < 1e-4 || ui.reducedMotion) pos = target;
       else {
-        const speed = Math.max(1 / STEP_SECONDS, Math.abs(diff) / 3); // steps per second
+        // a step holding several folds takes proportionally longer
+        const at = plans[Math.max(0, Math.min(n - 1, Math.floor(diff > 0 ? pos + 1e-6 : pos - 1e-6)))];
+        const speed = Math.max(1 / (STEP_SECONDS * (at?.beats ?? 1)), Math.abs(diff) / 3); // steps per second
         const ease = Math.min(1, Math.abs(diff) / 0.15); // slow down over the last bit
         const step = Math.min(Math.abs(diff), speed * Math.max(0.25, ease) * dt);
         pos += Math.sign(diff) * step;

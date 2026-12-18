@@ -34,14 +34,14 @@ const kites = (b: ReturnType<typeof base>) => [
 /** Square → bird base. Shared by the crane and the flapping bird. */
 export const birdPaper = paper;
 export const birdBase = [
-    valley(bring('T').to('B')),
-    valley(bring('L').to('R')),
-    squash({ flap: 'L', hinge: through('O', 'B') }),
+    [valley(bring('T').to('B')), say('Fold the top corner down to the bottom corner.')],
+    [valley(bring('L').to('R')), say('Fold in half again, left corner over to the right corner.')],
+    [squash({ flap: 'L', hinge: through('O', 'B') }), say('Squash fold: lift the top flap, open it and press it flat into a square.')],
     turnOver(),
-    squash({ flap: 'R', hinge: through('O', 'B') }),
+    [squash({ flap: 'R', hinge: through('O', 'B') }), say('Squash fold this side too. This is the square base.')],
     kites(front),
     [foldUnfold(front.top, { side: 'O', layers: { top: 1, at: along('O', 'B', 0.12) } }), say('Fold the top triangle down along the kite creases, then unfold.')],
-    petal({ flap: 'R', hinge: front.top, left: front.kiteL, right: front.kiteR }),
+    [petal({ flap: 'R', hinge: front.top, left: front.kiteL, right: front.kiteR }), say('Petal fold: lift the bottom corner of the top layer all the way up, letting the sides fold in to the centre line.')],
     turnOver(),
     kites(back),
     [petal({ flap: 'L', hinge: back.top, left: back.kiteL, right: back.kiteR }), say('Petal fold this side too. This is the bird base.')]

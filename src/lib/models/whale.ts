@@ -17,7 +17,7 @@ export const whale: ModelDef = {
   paper,
   names: { T: 'the top corner', B: 'the bottom corner', L: 'the left corner', R: 'the right corner', O: 'the centre', kT: 'the top flap corner', kB: 'the bottom flap corner' },
   steps: [
-    foldUnfold(bring('T').to('B')),
+    [foldUnfold(bring('T').to('B')), say('Fold in half, top corner to bottom corner, then unfold: the centre line.')],
     [
       valley(bisect(through('L', 'T'), centre, 'T'), { side: 'T' }),
       valley(bisect(through('L', 'B'), centre, 'B'), { side: 'B' }),

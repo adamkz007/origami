@@ -26,8 +26,8 @@ export const heart: ModelDef = {
   paper,
   names: { mT: 'the top edge', mB: 'the bottom edge', mL: 'the left edge', mR: 'the right edge', O: 'the centre' },
   steps: [
-    foldUnfold(bring('mL').to('mR')),
-    valley(bring('mT').to('O')),
+    [foldUnfold(bring('mL').to('mR')), say('Fold in half side to side, then unfold: the centre line.')],
+    [valley(bring('mT').to('O')), say('Fold the top edge down to the centre.')],
     [valley(bring('mB').to([0, -50])), say('Fold the bottom edge up to the top edge.')],
     [
       // each half of the bottom edge swings up about a 45° line from its middle

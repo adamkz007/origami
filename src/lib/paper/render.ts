@@ -32,6 +32,7 @@ export const T_MOVE = 0.86; // motion ends
 
 export const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
+const smooth = (t: number) => t * t * (3 - 2 * t);
 export const motionT = (u: number) => ease(clamp01((u - T_SHOW) / (T_MOVE - T_SHOW)));
 
 /* ---------- placement at time t ---------- */
@@ -45,7 +46,9 @@ export function placeAt(p: Piece, t: number): Xf {
   let M = p.start;
   for (const e of p.path) {
     if (e.kind === 'rot') {
-      const a = e.back ? e.angle * Math.sin(Math.PI * t) * 0.92 : e.angle * t;
+      // a fold with its own window of the step eases in and out inside it
+      const k = e.win ? smooth(clamp01((t - e.win[0]) / (e.win[1] - e.win[0]))) : t;
+      const a = e.back ? e.angle * Math.sin(Math.PI * k) * 0.92 : e.angle * k;
       M = compose(rotation(e.p, e.d, a), M);
     } else if (e.kind === 'squash') {
       M = compose(squashXf(e, t), M);
@@ -356,6 +359,12 @@ function refineOrder(placed: Placed[], C: Xf, base: number[], group: number[], e
 export function frameAt(step: StepPlan, u: number, opts: { overlay?: boolean; t?: number } = {}): Frame {
   const t = opts.t ?? motionT(u);
   const v = lerpView(step.viewFrom, step.viewTo, t);
+  if (step.peek) {
+    // look into the opening paper mid-fold, and be back by the end
+    const k = Math.sin(Math.PI * t) ** 2;
+    v.tilt += step.peek.tilt * k;
+    v.turn += step.peek.turn * k;
+  }
   const C = camera(v);
   const placed = place(step, t);
   const size = stepSize(step);
