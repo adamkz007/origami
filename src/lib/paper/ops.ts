@@ -40,6 +40,7 @@ import {
 } from './geom';
 import { pt, type LineSpec, type PointRef } from './refs';
 import { layerProblems } from './validate';
+import { petalTurn } from './kinematics';
 import {
   bounds,
   cloneFace,
@@ -712,18 +713,66 @@ export function petal(o: { flap: string; hinge: LineSpec; left: LineSpec; right:
       const fR = moving.filter((f) => front(f) && region(f) === 'R');
       const bL = moving.filter((f) => !front(f) && region(f) === 'L');
       const bR = moving.filter((f) => !front(f) && region(f) === 'R');
+      // the rays of each side's hinge chain, measured before anything moves
+      const sides = ([
+        [KL, fL, bL],
+        [KR, fR, bR]
+      ] as const).map(([K, fs, bs]) => {
+        const apex = intersectLines(K, H)!;
+        const k0 = norm(sub(m2, apex));
+        const seam = seams(fs, bs)
+          .map(([p, q]) => (dist(p, apex) < dist(q, apex) ? q : p))
+          .sort((p, q) => dist(q, apex) - dist(p, apex))[0];
+        return { apex, k0, e0: seam ? norm(sub(seam, apex)) : null, fs, bs };
+      });
+      const n = new Map([...fL, ...fR, ...bL, ...bR].map((f) => [f, f.path.length]));
       rotateFaces(fL, KL, -cL, 1);
       rotateFaces(fR, KR, -cR, 1);
       rotateFaces(bL, KL, -cL, 1);
       rotateFaces(bR, KR, -cR, 1);
       rotateFaces([...fC, ...fL, ...fR], H, sign, 1);
+      // The end placements above are exact. In between, the centre lifts about H
+      // and each side follows the exact one-degree-of-freedom hinge chain
+      // (kinematics.ts), so the paper stays in one piece.
+      const centreMark = new Map(fC.map((f) => [f, f.path.length - 1]));
+      sides.forEach((sd, si) => {
+        if (!sd.e0) return;
+        const hd = norm(sub(centre, sd.apex)); // along H toward the centre
+        const h3 = to3(hd);
+        const k3 = to3(sd.k0);
+        const e3 = to3(sd.e0);
+        const el = {
+          kind: 'petal' as const,
+          apex: to3(sd.apex),
+          h: h3,
+          k0: k3,
+          e0: e3,
+          alpha: Math.acos(Math.max(-1, Math.min(1, dot(hd, sd.k0)))),
+          beta: Math.acos(Math.max(-1, Math.min(1, dot(sd.k0, sd.e0)))),
+          phi: petalTurn(h3, k3, e3)
+        };
+        // the centre is shared by both sides; by symmetry either chain drives it
+        if (si === 0)
+          for (const f of fC) {
+            f.path.length = centreMark.get(f)!;
+            f.path.push({ ...el, role: 'c' });
+          }
+        for (const f of sd.fs) {
+          f.path.length = n.get(f)!;
+          f.path.push({ ...el, role: 'fs' });
+        }
+        for (const f of sd.bs) {
+          f.path.length = n.get(f)!;
+          f.path.push({ ...el, role: 'bs' });
+        }
+      });
       const top = Math.max(...s.faces.map((f) => f.z));
-      // second-layer sides tuck in just beneath the second layer's centre
-      const bC = moving.filter((f) => !front(f) && region(f) === 'C');
-      const zc = bC.length ? Math.min(...bC.map((f) => f.z)) : top + 1;
-      for (const f of [...bL, ...bR]) f.z = zc - 0.5 + f.z / 1e6;
-      for (const f of [...fL, ...fR]) f.z = top + 2 + f.z / 1e6;
-      for (const f of fC) f.z = top + 3 + f.z / 1e6;
+      // Layers follow the motion: the sides fold in on top of the rising centre
+      // and stay there (the petal shows them meeting down its middle), and the
+      // second layer's sides fold up over that layer's centre.
+      for (const f of [...bL, ...bR]) f.z = top + 1 + f.z / 1e6;
+      for (const f of fC) f.z = top + 2 + f.z / 1e6;
+      for (const f of [...fL, ...fR]) f.z = top + 3 + f.z / 1e6;
       const ext = creaseExtent(fC, H);
       if (ext) s.diagram.push({ kind: 'crease', a: to3(ext[0]), b: to3(ext[1]), style: 'valley' });
       for (const K of [KL, KR]) {

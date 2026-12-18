@@ -4,6 +4,8 @@
  * compound folds stay in one piece mid-motion. Output is 2D polygons for SVG.
  */
 import {
+  absArea,
+  intersectConvex,
   add,
   apply,
   apply2,
@@ -21,7 +23,7 @@ import {
   type Xf
 } from './geom';
 import type { Piece, StepPlan } from './model';
-import { squashXf } from './kinematics';
+import { petalXf, squashXf } from './kinematics';
 import type { DiagramItem, View } from './sheet';
 
 /* ---------- timing inside one step (u ∈ [0,1]) ---------- */
@@ -35,9 +37,11 @@ export const motionT = (u: number) => ease(clamp01((u - T_SHOW) / (T_MOVE - T_SH
 /* ---------- placement at time t ---------- */
 
 export function placeAt(p: Piece, t: number): Xf {
-  if (t <= 0) return p.start;
+  if (t <= 1e-6) return p.start;
   const hasBack = p.path.some((e) => e.kind === 'rot' && e.back);
-  if (t >= 1 && !hasBack) return p.end;
+  // the exact placements at the very ends (the solved motions converge to them,
+  // but their ray constructions degenerate exactly at the end points)
+  if (t >= 1 - 1e-6 && !hasBack) return p.end;
   let M = p.start;
   for (const e of p.path) {
     if (e.kind === 'rot') {
@@ -45,6 +49,8 @@ export function placeAt(p: Piece, t: number): Xf {
       M = compose(rotation(e.p, e.d, a), M);
     } else if (e.kind === 'squash') {
       M = compose(squashXf(e, t), M);
+    } else if (e.kind === 'petal') {
+      M = compose(petalXf(e, t), M);
     } else {
       const R = rotation(e.p, e.d, e.angle * t);
       const moved = compose(R, M);
@@ -249,9 +255,100 @@ function order(placed: Placed[], C: Xf, eps: number): number[] {
     }
     g.depth = s / g.idx.length;
   }
-  return [...groups.values()]
+  const base = [...groups.values()]
     .sort((a, b) => a.depth - b.depth)
     .flatMap((g) => g.idx.sort((a, b) => placed[a].layer - placed[b].layer));
+  if (groups.size < 2) return base;
+  return refineOrder(placed, C, base, groupOf(groups, placed.length), eps);
+}
+
+function groupOf(groups: Map<string, { idx: number[] }>, n: number) {
+  const g = new Array<number>(n);
+  let k = 0;
+  for (const v of groups.values()) {
+    for (const i of v.idx) g[i] = k;
+    k++;
+  }
+  return g;
+}
+
+/**
+ * Tilted faces can't be ordered by their centres: a flap whose centre is higher
+ * can still lie under another face where the two overlap. For every pair of
+ * non-coplanar faces that overlap on screen, compare the depth of both planes
+ * at a point inside the overlap, then sort topologically (keeping the base
+ * order wherever no overlap decides it).
+ */
+function refineOrder(placed: Placed[], C: Xf, base: number[], group: number[], eps: number): number[] {
+  const n = placed.length;
+  const cam = placed.map((p) => p.pts.map((q) => apply(C, q)));
+  const poly2 = cam.map((pts) => pts.map((q) => [q[0], q[1]] as V2));
+  const normal = placed.map((p) => applyDir(C, applyDir(p.M, [0, 0, 1])));
+  const box = poly2.map((pts) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of pts) {
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+    return { x0, y0, x1, y1 };
+  });
+  // faces seen edge-on project to slivers with repeated points: leave them to the base order
+  const usable = poly2.map((pts) => {
+    for (let a = 0; a < pts.length; a++) {
+      const b = pts[(a + 1) % pts.length];
+      if (Math.hypot(b[0] - pts[a][0], b[1] - pts[a][1]) < 1e-9) return false;
+    }
+    return absArea(pts) > eps * eps;
+  });
+  const depthAt = (i: number, q: V2) => {
+    const nn = normal[i];
+    const o = cam[i][0];
+    if (Math.abs(nn[2]) < 0.05) {
+      // edge-on: use the nearest point of the face
+      let best = -Infinity;
+      for (const c of cam[i]) best = Math.max(best, c[2]);
+      return best;
+    }
+    return o[2] - (nn[0] * (q[0] - o[0]) + nn[1] * (q[1] - o[1])) / nn[2];
+  };
+  const after: number[][] = Array.from({ length: n }, () => []);
+  const indeg = new Array(n).fill(0);
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++) {
+      if (group[i] === group[j]) continue;
+      const a = box[i];
+      const b = box[j];
+      if (a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0) continue;
+      if (!usable[i] || !usable[j]) continue;
+      const inter = intersectConvex(poly2[i], poly2[j]);
+      if (inter.length < 3 || absArea(inter) < eps * eps) continue;
+      const q = centroid(inter);
+      const di = depthAt(i, q);
+      const dj = depthAt(j, q);
+      if (Math.abs(di - dj) < eps) continue;
+      const [far, near] = di < dj ? [i, j] : [j, i];
+      after[far].push(near);
+      indeg[near]++;
+    }
+  // Kahn's algorithm, always taking the earliest ready face in the base order
+  const rank = new Array(n);
+  base.forEach((f, r) => (rank[f] = r));
+  const ready = base.filter((f) => indeg[f] === 0);
+  const out: number[] = [];
+  const done = new Array(n).fill(false);
+  while (out.length < n) {
+    if (!ready.length) {
+      // a cycle (interlocking faces): fall back to the base order for what is left
+      for (const f of base) if (!done[f]) ready.push(f), indeg[f] = 0;
+      ready.splice(1);
+    }
+    ready.sort((a, b) => rank[a] - rank[b]);
+    const f = ready.shift()!;
+    if (done[f]) continue;
+    done[f] = true;
+    out.push(f);
+    for (const g of after[f]) if (--indeg[g] === 0 && !done[g]) ready.push(g);
+  }
+  return out;
 }
 
 export function frameAt(step: StepPlan, u: number, opts: { overlay?: boolean; t?: number } = {}): Frame {

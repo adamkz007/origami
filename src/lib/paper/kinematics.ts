@@ -84,3 +84,90 @@ export function squashXf(el: SquashEl, t: number): Xf {
   ];
   return { R: rot.R, t: sub3(el.apex, ra) };
 }
+
+/**
+ * Petal fold. At each side point k the moving paper is a closed hinge chain
+ * between pieces that stay put (the top layer above the hinge H, and the second
+ * layer's centre beyond the kite crease K_b):
+ *   H — centre (lifts) — K_f — front side — edge E — back side — K_b
+ * In the finished bird base the sides are tucked UNDER the lifted centre, so
+ * the motion follows the branch where the edge E dips under: E travels on its
+ * cone (angle β) around the fixed crease K_b, from where it starts to the hinge
+ * line, passing below the paper. The centre's crease K_f is then where the
+ * cone around H (angle α) meets the cone around E (angle β), on the raised
+ * side. Every crease stays attached at every instant.
+ */
+export interface PetalEl {
+  kind: 'petal';
+  apex: V3;
+  /** unit rays at the start: along H toward the centre, along the kite crease, along the outer edge */
+  h: V3;
+  k0: V3;
+  e0: V3;
+  /** angle H–K (centre sector) and K–E (side sectors) */
+  alpha: number;
+  beta: number;
+  /** total turn of E about k0, signed so that E passes under the paper */
+  phi: number;
+  role: 'c' | 'fs' | 'bs';
+}
+
+function rotateDir(v: V3, d: V3, a: number): V3 {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return add3(add3(mul3(v, c), mul3(cross3(d, v), s)), mul3(d, dot3(d, v) * (1 - c)));
+}
+
+/** Signed turn about k0 taking e0 to the hinge direction h, by the arc that dips below z = 0. */
+export function petalTurn(h: V3, k0: V3, e0: V3): number {
+  const proj = (v: V3) => norm3(sub3(v, mul3(k0, dot3(v, k0))));
+  const a = proj(e0);
+  const b = proj(h);
+  const ang = Math.acos(Math.max(-1, Math.min(1, dot3(a, b))));
+  const sgn = Math.sign(dot3(cross3(a, b), k0)) || 1;
+  const short = sgn * ang;
+  const mid = rotateDir(e0, k0, short / 2);
+  return mid[2] >= 0 ? short : short - sgn * 2 * Math.PI; // the arc that rises
+}
+
+/** Two unit vectors at angle a from u and angle b from v; returns both. */
+function cones(u: V3, a: number, v: V3, b: number): [V3, V3] {
+  const g = dot3(u, v);
+  const ca = Math.cos(a);
+  const cb = Math.cos(b);
+  const den = 1 - g * g;
+  if (den < 1e-14) return [u, u];
+  const x = (ca - g * cb) / den;
+  const y = (cb - g * ca) / den;
+  const base = add3(mul3(u, x), mul3(v, y));
+  const w = cross3(u, v);
+  const r2 = 1 - dot3(base, base);
+  const c = Math.sqrt(Math.max(0, r2) / dot3(w, w));
+  return [norm3(add3(base, mul3(w, c))), norm3(add3(base, mul3(w, -c)))];
+}
+
+export function petalRays(el: PetalEl, t: number) {
+  const E = rotateDir(el.e0, el.k0, el.phi * t);
+  const [A, B] = cones(el.h, el.alpha, E, el.beta);
+  // The unmoved crease k0 always satisfies both cones (that branch would leave
+  // the centre flat); the fold is the other intersection.
+  const kf = dot3(A, el.k0) <= dot3(B, el.k0) ? A : B;
+  return { kf, E };
+}
+
+export function petalXf(el: PetalEl, t: number): Xf {
+  const tt = Math.min(1 - 1e-6, Math.max(1e-6, t));
+  const { kf, E } = petalRays(el, tt);
+  const R =
+    el.role === 'c'
+      ? mapPair(el.h, el.k0, el.h, kf)
+      : el.role === 'fs'
+        ? mapPair(el.k0, el.e0, kf, E)
+        : mapPair(el.k0, el.e0, el.k0, E);
+  const ra: V3 = [
+    R[0] * el.apex[0] + R[1] * el.apex[1] + R[2] * el.apex[2],
+    R[3] * el.apex[0] + R[4] * el.apex[1] + R[5] * el.apex[2],
+    R[6] * el.apex[0] + R[7] * el.apex[1] + R[8] * el.apex[2]
+  ];
+  return { R, t: sub3(el.apex, ra) };
+}
