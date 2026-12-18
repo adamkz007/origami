@@ -25,14 +25,15 @@ import {
   type Xf
 } from './geom';
 
-import type { PetalEl, SquashEl } from './kinematics';
+import type { PetalEl, ReverseEl, SquashEl } from './kinematics';
 
 /** One rotation (or rigid move) in a step's motion, about a world axis. */
 export type PathEl =
   | { kind: 'rot'; p: V3; d: V3; angle: number; back?: boolean }
   | { kind: 'rigid'; p: V3; d: V3; angle: number; shift: V3 }
   | SquashEl
-  | PetalEl;
+  | PetalEl
+  | ReverseEl;
 
 export interface Face {
   id: number;

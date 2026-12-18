@@ -171,3 +171,69 @@ export function petalXf(el: PetalEl, t: number): Xf {
   ];
   return { R, t: sub3(el.apex, ra) };
 }
+
+/**
+ * Reverse folds (inside and outside). The flap is two mirror-image halves
+ * joined along a spine; the fold line L crosses the spine at V. Around V four
+ * creases meet: the body's spine (up), the tip's spine (S), and L on each half.
+ * By symmetry S stays in the middle plane between the halves, so the paper must
+ * OPEN: each body half swings about the spine by ψ so its copy of L keeps the
+ * tip attached. First the halves open (the tip rides along), then the tip's
+ * spine sweeps through to its mirrored place while the halves close again.
+ * Whether it passes inside the body or around the outside follows from the
+ * fold line's angle: an inside reverse turns the tip in, an outside one wraps it.
+ */
+export interface ReverseEl {
+  kind: 'reverse';
+  apex: V3;
+  /** unit, in plane: along the body's spine, and across it toward the flap */
+  up: V3;
+  w: V3;
+  /** angle between the body spine and the fold line */
+  gamma: number;
+  /** signed sweep of the tip spine, from straight down to its mirrored place */
+  delta: number;
+  /** +1 for the half nearer the viewer, −1 for the far half */
+  half: 1 | -1;
+  role: 'tip' | 'body';
+}
+
+const OPEN = 0.3; // share of the step spent opening the flap
+
+export function reverseRays(el: ReverseEl, t: number) {
+  let s = Math.PI;
+  let psi = Math.PI / 2;
+  if (t < OPEN) psi = (Math.PI / 2) * (t / OPEN);
+  else {
+    // ease into the landing: the halves' closing angle goes like a square root
+    // of the remaining sweep, so slow the sweep quadratically to land smoothly
+    const u = (t - OPEN) / (1 - OPEN);
+    s = Math.PI + el.delta * (1 - (1 - u) * (1 - u));
+    const a = Math.cos(s);
+    const b = Math.sin(s);
+    if (Math.abs(b) > 1e-12) {
+      const cp = (-Math.cos(el.gamma) * (1 + a)) / (b * Math.sin(el.gamma));
+      psi = Math.acos(Math.max(-1, Math.min(1, cp)));
+    }
+  }
+  const n: V3 = [0, 0, el.half];
+  const cg = Math.cos(el.gamma);
+  const sg = Math.sin(el.gamma);
+  const LF = add3(mul3(el.up, cg), mul3(add3(mul3(el.w, Math.cos(psi)), mul3(n, Math.sin(psi))), sg));
+  const S = add3(mul3(el.up, Math.cos(s)), mul3(el.w, Math.sin(s)));
+  return { LF, S, psi };
+}
+
+export function reverseXf(el: ReverseEl, t: number): Xf {
+  const tt = Math.min(1 - 1e-6, Math.max(1e-6, t));
+  const { LF, S } = reverseRays(el, tt);
+  const l0 = add3(mul3(el.up, Math.cos(el.gamma)), mul3(el.w, Math.sin(el.gamma)));
+  const down = mul3(el.up, -1);
+  const R = el.role === 'body' ? mapPair(el.up, l0, el.up, LF) : mapPair(l0, down, LF, S);
+  const ra: V3 = [
+    R[0] * el.apex[0] + R[1] * el.apex[1] + R[2] * el.apex[2],
+    R[3] * el.apex[0] + R[4] * el.apex[1] + R[5] * el.apex[2],
+    R[6] * el.apex[0] + R[7] * el.apex[1] + R[8] * el.apex[2]
+  ];
+  return { R, t: sub3(el.apex, ra) };
+}

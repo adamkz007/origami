@@ -4,7 +4,7 @@
  * the steps before them only set the paper up.
  */
 import { compile, diamond, square, type Compiled, type ModelDef } from '$lib/paper/model';
-import { foldUnfold, mountain, reverseFold, rotate, turnOver, valley, type Op } from '$lib/paper/ops';
+import { foldUnfold, mountain, reverseFold, rotate, turnOver, valley, view, type Op } from '$lib/paper/ops';
 import { along, atAngle, bring } from '$lib/paper/refs';
 import { birdBase, birdPaper } from '$lib/models/crane';
 
@@ -24,7 +24,8 @@ const demo = (slug: string, name: string, paper: ModelDef['paper'], steps: (Op |
 });
 
 // a triangle folded in half again: a two-layer flap joined along the centre line
-const halfTriangle = () => [valley(bring('L').to('R'))];
+// seen in three-quarter view, so the flap's opening is visible
+const halfTriangle = () => [[valley(bring('L').to('R')), view({ tilt: -38, turn: 32 })]];
 // An inside reverse turns the tip back into the body; an outside reverse wraps
 // it around the outside, so its line slopes the other way.
 const insideLine = atAngle(along('T', 'B', 0.62), 32);

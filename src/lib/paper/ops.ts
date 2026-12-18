@@ -44,6 +44,7 @@ import { petalTurn } from './kinematics';
 import {
   bounds,
   cloneFace,
+  type PathEl,
   facesAtWorld,
   markWorld,
   refState,
@@ -443,7 +444,11 @@ export function reverseFold(l: LineSpec, o: { flap: string; outside?: boolean })
       if (Math.abs(sg) < 1e-9) throw new FoldError(`${name}: flap point is on the line`);
       const sign: 1 | -1 = sg > 0 ? 1 : -1;
       const sel = selectPieces(s, L, sign, { flap: o.flap }, null);
+      const selIds = new Set(sel.map((p) => p.face.id));
       const { moving } = splitSelected(s, sel, L);
+      const movingSet0 = new Set(moving);
+      // the flap's body: what is left of the split faces on the near side of the line
+      const body = s.faces.filter((f) => selIds.has(f.id) && !movingSet0.has(f));
       const zs = [...new Set(moving.map((f) => f.z))].sort((a, b) => a - b);
       if (zs.length < 2) throw new FoldError(`${name}: the flap needs at least two layers`);
       const k = Math.floor(zs.length / 2);
@@ -454,10 +459,20 @@ export function reverseFold(l: LineSpec, o: { flap: string; outside?: boolean })
       const back = moving.filter((f) => f.z < mid);
       const ext = creaseExtent(moving, L);
       const c0 = areaCentroid(moving);
-      // The flap swings over its crease as one rigid piece (every crease stays
-      // attached), then is pushed between the layers as it lands: the landed
-      // geometry is the same half-turn, only the layer order differs.
+      const mark = new Map([...moving, ...body].map((f) => [f, f.path.length]));
+      // measured on the paper before anything moves
+      const exact = reverseMotion(s, L, moving, body, mid, front);
       rotateFaces(moving, L, sign, 1);
+      // The end placement above (a half-turn about L) is exact. For the motion:
+      // when the flap's body is free to open, use the exact rigid reverse fold
+      // (kinematics.ts): the halves open about the spine, the tip's spine sweeps
+      // through, the halves close. A flap fused into a larger model cannot open
+      // rigidly, so it swings over its crease as one attached piece instead.
+      if (exact)
+        for (const [f, el] of exact) {
+          f.path.length = mark.get(f)!;
+          f.path.push(el);
+        }
       const zmax = Math.max(...s.faces.map((f) => f.z));
       const zmin = Math.min(...s.faces.map((f) => f.z));
       if (!o.outside) {
@@ -506,6 +521,44 @@ export function reverseFold(l: LineSpec, o: { flap: string; outside?: boolean })
       s.text.push(this.describe);
     }
   };
+}
+
+/** Exact reverse-fold motion for a free flap, or null when the body is fused to other paper. */
+function reverseMotion(s: State, L: Line, tips: Face[], body: Face[], mid: number, frontTips: Face[]): Map<Face, PathEl> | null {
+  if (!body.length) return null;
+  const group = new Set([...tips, ...body]);
+  // the body may only meet other paper along the fold line
+  for (const b of body)
+    for (const g of s.faces) {
+      if (group.has(g) || g.sheet !== b.sheet) continue;
+      for (const [p, q] of seams([b], [g])) if (Math.abs(side(L, p)) > 1e-6 || Math.abs(side(L, q)) > 1e-6) return null;
+    }
+  const front = new Set(frontTips);
+  const backTips = tips.filter((f) => !front.has(f));
+  const spine = seams(frontTips, backTips);
+  if (!spine.length) return null;
+  const seg = spine.reduce((a, b) => (dist(b[0], b[1]) > dist(a[0], a[1]) ? b : a));
+  const spineLine: Line = { p: seg[0], d: norm(sub(seg[1], seg[0])) };
+  const V = intersectLines(spineLine, L);
+  if (!V) return null;
+  const tipC = areaCentroid(tips);
+  let down = spineLine.d;
+  if (dot(sub(tipC, V), down) < 0) down = mul(down, -1);
+  const up = mul(down, -1);
+  const bodyC = areaCentroid([...tips, ...body]);
+  let w: V2 = perp(up);
+  if (dot(sub(bodyC, V), w) < 0) w = mul(w, -1);
+  const l: V2 = dot(L.d, w) >= 0 ? L.d : mul(L.d, -1);
+  const gamma = Math.acos(Math.max(-1, Math.min(1, dot(up, l))));
+  // the sweep from straight down to the mirrored spine, by the only feasible way round
+  const end = 2 * gamma - Math.PI;
+  let delta = (((end - Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  if (gamma > Math.PI / 2) delta -= 2 * Math.PI;
+  const base = { kind: 'reverse' as const, apex: to3(V), up: to3(up), w: to3(w), gamma, delta };
+  const out = new Map<Face, PathEl>();
+  for (const f of tips) out.set(f, { ...base, half: f.z > mid || front.has(f) ? 1 : -1, role: 'tip' });
+  for (const f of body) out.set(f, { ...base, half: f.z > mid ? 1 : -1, role: 'body' });
+  return out;
 }
 
 /* ---------- squash ---------- */

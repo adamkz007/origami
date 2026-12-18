@@ -23,7 +23,7 @@ import {
   type Xf
 } from './geom';
 import type { Piece, StepPlan } from './model';
-import { petalXf, squashXf } from './kinematics';
+import { petalXf, reverseXf, squashXf } from './kinematics';
 import type { DiagramItem, View } from './sheet';
 
 /* ---------- timing inside one step (u ∈ [0,1]) ---------- */
@@ -51,6 +51,8 @@ export function placeAt(p: Piece, t: number): Xf {
       M = compose(squashXf(e, t), M);
     } else if (e.kind === 'petal') {
       M = compose(petalXf(e, t), M);
+    } else if (e.kind === 'reverse') {
+      M = compose(reverseXf(e, t), M);
     } else {
       const R = rotation(e.p, e.d, e.angle * t);
       const moved = compose(R, M);
