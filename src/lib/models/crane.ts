@@ -2,7 +2,8 @@ import { diamond, type ModelDef } from '$lib/paper/model';
 import { foldUnfold, mountain, petal, reverseFold, say, squash, turnOver, valley, view } from '$lib/paper/ops';
 import { along, atAngle, bisect, bring, meet, mid, pointOn, through, type LineSpec } from '$lib/paper/refs';
 
-const paper = diamond(200, 'front');
+// white side up to start, so the outside of the finished bird base (and crane) is green
+const paper = diamond(200, 'back');
 // the four paper points that become the bird base's side points
 const k = 100 - 50 * Math.SQRT2;
 Object.assign(paper.marks, { k1: [k, k], k2: [-k, k], k3: [-k, -k], k4: [k, -k] });
